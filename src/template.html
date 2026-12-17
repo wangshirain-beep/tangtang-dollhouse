@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>棠棠的娃娃屋 · 3D 互动奇趣小屋</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", "Segoe UI", system-ui, sans-serif;
+      background: #9ad8fa;
+      color: #4a2e20;
+    }
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    /* Shared warm storybook frosted glass */
+    .glass {
+      background: rgba(255, 250, 242, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 10px 30px rgba(74, 46, 32, 0.16), 0 2px 6px rgba(74, 46, 32, 0.08);
+    }
+
+    /* ================= WELCOME TITLE SCREEN ================= */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(255, 246, 232, 0.18), rgba(45, 32, 26, 0.32));
+      z-index: 50;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #title-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .title-card {
+      text-align: center;
+      padding: 36px 46px 32px;
+      border-radius: 32px;
+      max-width: 470px;
+      width: 90%;
+      background: rgba(255, 251, 244, 0.92);
+      border: 3px solid #ffffff;
+      box-shadow: 0 24px 60px rgba(74, 46, 32, 0.26);
+      animation: floatCard 3.2s ease-in-out infinite;
+    }
+    @keyframes floatCard {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    .title-badge {
+      display: inline-block;
+      background: linear-gradient(135deg, #ffe2a8, #ffc2cf);
+      color: #6b3822;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+      letter-spacing: 1px;
+    }
+    .title-card h1 {
+      font-size: 38px;
+      font-weight: 900;
+      color: #6d3a24;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+      text-shadow: 0 2px 0 #fff;
+    }
+    .title-sub {
+      font-size: 15px;
+      color: #8a5e46;
+      line-height: 1.6;
+      margin-bottom: 22px;
+    }
+    .feature-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+    .feature-pills span {
+      background: #fff4e4;
+      border: 1.5px solid #f2d5b3;
+      color: #7a4b32;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+    #btn-enter {
+      cursor: pointer;
+      border: none;
+      background: linear-gradient(135deg, #f27c85, #f59c6b);
+      color: #fff;
+      font-size: 19px;
+      font-weight: 800;
+      padding: 14px 40px;
+      border-radius: 999px;
+      box-shadow: 0 10px 24px rgba(242, 124, 133, 0.42), inset 0 2px 0 rgba(255,255,255,0.4);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    #btn-enter:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 14px 28px rgba(242, 124, 133, 0.5); }
+    #btn-enter:active { transform: translateY(1px) scale(0.98); }
+    .title-tip {
+      margin-top: 16px;
+      font-size: 12px;
+      color: #9c745c;
+    }
+
+    /* ================= IN-GAME HUD ================= */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    #hud.visible { opacity: 1; }
+    #hud button, #hud a, #hud .interactive-ui { pointer-events: auto; }
+    .portal-link {
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(135deg, #5daee8, #f28482);
+      border: 2px solid #fff;
+      text-decoration: none;
+      box-shadow: 0 6px 16px rgba(242, 132, 130, 0.32);
+    }
+    .portal-link:hover { transform: translateY(-1px); }
+
+    /* Top Bar (Flex layout so left & right toolbars never collide at any viewport width!) */
+    .top-bar {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .brand-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 14.5px;
+      color: #6d3a24;
+      white-space: nowrap;
+    }
+    #btn-checklist {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #6d3a24;
+      white-space: nowrap;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    #btn-checklist:hover { transform: translateY(-1px); background: rgba(255, 253, 248, 0.96); }
+    .progress-badge {
+      background: linear-gradient(135deg, #ffd464, #f59c6b);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    /* Top Right Toolbar */
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      flex: 1;
+      min-width: 0;
+    }
+    .time-group {
+      display: flex;
+      padding: 3px;
+      border-radius: 999px;
+      gap: 2px;
+    }
+    .time-btn {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: #7c543e;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+    }
+    .time-btn:hover { background: rgba(242, 180, 128, 0.22); }
+    .time-btn.active {
+      background: linear-gradient(135deg, #f28a72, #f5ae68);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(242, 138, 114, 0.35);
+    }
+    .time-btn.active[data-time="night"] {
+      background: linear-gradient(135deg, #4b5ea8, #7b66c4);
+      box-shadow: 0 3px 10px rgba(75, 94, 168, 0.4);
+    }
+    .tool-btn {
+      cursor: pointer;
+      padding: 7px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #6d3a24;
+      white-space: nowrap;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .tool-btn:hover { transform: translateY(-1px); background: rgba(255, 253, 248, 0.98); }
+    .tool-btn.active-toggle {
+      background: #ffe9b8;
+      border-color: #f4be64;
+      color: #7a4217;
+    }
+    #btn-voice {
+      background: linear-gradient(135deg, #fff4e8, #ffe5eb);
+      border-color: #f4b2b6;
+      color: #8c343c;
+    }
+    #btn-voice.listening {
+      background: linear-gradient(135deg, #ff5e6c, #ff8f6b);
+      border-color: #fff;
+      color: #fff;
+      box-shadow: 0 0 0 0 rgba(255, 94, 108, 0.55);
+      animation: voicePulse 1.3s ease-out infinite;
+    }
+    @keyframes voicePulse {
+      0% { box-shadow: 0 0 0 0 rgba(255, 94, 108, 0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(255, 94, 108, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(255, 94, 108, 0); }
+    }
+
+    /* Floating Voice Command Bar (Left Ctrl trigger) */
+    #voice-overlay {
+      position: absolute;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      width: min(520px, calc(100vw - 28px));
+      padding: 13px 16px 12px;
+      border-radius: 24px;
+      z-index: 42;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #voice-overlay.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    #voice-overlay.listening {
+      border-color: #ff7e88;
+      box-shadow: 0 14px 34px rgba(242, 94, 108, 0.28), 0 0 0 3px rgba(255, 126, 136, 0.22);
+    }
+    .voice-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    #voice-mic-btn {
+      cursor: pointer;
+      border: none;
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f27c85, #f59c6b);
+      color: #fff;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 14px rgba(242, 124, 133, 0.36);
+      transition: transform 0.15s ease;
+    }
+    #voice-mic-btn:hover { transform: scale(1.06); }
+    #voice-overlay.listening #voice-mic-btn {
+      background: linear-gradient(135deg, #ff4b5c, #ff8566);
+      animation: voicePulse 1.2s ease-out infinite;
+    }
+    .voice-head-info { flex: 1; min-width: 0; }
+    .voice-status {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #633420;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .voice-status.listening { color: #d93c4c; }
+    .voice-status.success { color: #24804a; }
+    .voice-status.warn { color: #b85d19; }
+    .voice-transcript {
+      font-size: 12px;
+      color: #7c5640;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .voice-transcript.muted { color: #a17c65; }
+    .voice-input-row {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    #voice-input {
+      flex: 1;
+      min-width: 0;
+      user-select: text;
+      -webkit-user-select: text;
+      border: 1.5px solid #e9c9a8;
+      background: rgba(255, 255, 255, 0.94);
+      color: #4a2e20;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 14px;
+      outline: none;
+    }
+    #voice-input:focus {
+      border-color: #f28482;
+      box-shadow: 0 0 0 3px rgba(242, 132, 130, 0.2);
+    }
+    #voice-send-btn {
+      cursor: pointer;
+      border: none;
+      background: linear-gradient(135deg, #f28482, #f5a36c);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 8px 15px;
+      border-radius: 14px;
+      white-space: nowrap;
+    }
+    .voice-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 7px;
+    }
+    .voice-chip {
+      cursor: pointer;
+      border: 1px solid #efd0b0;
+      background: #fff7ec;
+      color: #70432b;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      transition: background 0.14s ease, transform 0.14s ease;
+    }
+    .voice-chip:hover { background: #ffe8cc; transform: translateY(-1px); }
+    .voice-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      color: #8c644c;
+      line-height: 1.45;
+    }
+    .voice-autorun-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      font-weight: 700;
+      cursor: pointer;
+      color: #70432b;
+    }
+
+    /* Floating Kids Song Jukebox Bar (《小螺号》 & synced lyrics!) */
+    #jukebox-panel {
+      position: absolute;
+      top: 68px;
+      right: 16px;
+      width: 348px;
+      max-width: calc(100vw - 32px);
+      padding: 13px 15px;
+      border-radius: 22px;
+      z-index: 28;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-10px);
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #jukebox-panel.open {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+    .jb-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .jb-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #5c311f;
+    }
+    .jb-lyric {
+      background: linear-gradient(135deg, #fff5dc, #e7f6ff);
+      border: 1.5px solid #e6d7bd;
+      border-radius: 14px;
+      padding: 8px 12px;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #466185;
+      text-align: center;
+      margin-bottom: 9px;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .jb-songs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .jb-song-btn {
+      cursor: pointer;
+      border: 1.5px solid #edd3b4;
+      background: #fffaf2;
+      color: #6b3e26;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 9px;
+      border-radius: 12px;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+    .jb-song-btn:hover { background: #ffeed6; transform: translateY(-1px); }
+    .jb-song-btn.active {
+      background: linear-gradient(135deg, #6cc4eb, #78d8c4);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 4px 10px rgba(108, 196, 235, 0.36);
+    }
+    .jb-controls {
+      display: flex;
+      gap: 7px;
+    }
+    .jb-ctrl-btn {
+      flex: 1;
+      cursor: pointer;
+      border: none;
+      background: linear-gradient(135deg, #f28482, #f5a36c);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 7px 10px;
+      border-radius: 999px;
+    }
+    .jb-ctrl-btn.secondary {
+      background: #f5e6d3;
+      color: #6d3a24;
+    }
+
+    /* Doll Speech Bubble near Top Center */
+    #doll-speech {
+      position: absolute;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #5e3422;
+      max-width: 86vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      pointer-events: none;
+    }
+    #doll-speech.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Discovery Toast */
+    #discovery-toast {
+      position: absolute;
+      top: 120px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.92);
+      background: linear-gradient(135deg, #fff5cc, #ffe1ec);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 12px 28px rgba(242, 134, 134, 0.35);
+      padding: 10px 22px;
+      border-radius: 999px;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #7c352a;
+      opacity: 0;
+      transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    #discovery-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* Bottom Center Room Navigation Dock */
+    .room-dock {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+    }
+    .room-btn {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: #6f4530;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 999px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .room-btn:hover { background: rgba(242, 180, 128, 0.25); transform: translateY(-1px); }
+    .room-btn.active {
+      background: linear-gradient(135deg, #f28482, #f6aa72);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(242, 132, 130, 0.38);
+    }
+
+    /* Subtle Control Hint (Bottom Right) */
+    .controls-hint {
+      position: absolute;
+      bottom: 22px;
+      right: 18px;
+      padding: 7px 13px;
+      border-radius: 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #7a5540;
+      opacity: 0.85;
+    }
+
+    /* Floating Hover Tooltip */
+    #hover-tooltip {
+      position: fixed;
+      z-index: 35;
+      pointer-events: none;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(65, 39, 28, 0.88);
+      color: #fff9ef;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      transform: translate(-50%, -135%);
+      transition: opacity 0.12s ease;
+      white-space: nowrap;
+    }
+    #hover-tooltip.show { opacity: 1; }
+
+    /* Bottom-Left Inspect Item Card */
+    #inspect-card {
+      position: absolute;
+      left: 16px;
+      bottom: 82px;
+      width: 318px;
+      max-width: calc(100vw - 32px);
+      padding: 16px 18px;
+      border-radius: 22px;
+      transform: translateY(18px);
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #inspect-card.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+    .inspect-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .inspect-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .inspect-icon {
+      font-size: 26px;
+      line-height: 1;
+    }
+    .inspect-name {
+      font-size: 16px;
+      font-weight: 800;
+      color: #5c311f;
+    }
+    .inspect-status {
+      font-size: 12px;
+      font-weight: 700;
+      color: #d96459;
+      margin-top: 2px;
+    }
+    .close-x {
+      cursor: pointer;
+      border: none;
+      background: rgba(120, 76, 52, 0.12);
+      color: #6d3a24;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .close-x:hover { background: rgba(120, 76, 52, 0.22); }
+    .inspect-desc {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #77503b;
+      margin-bottom: 12px;
+    }
+    .inspect-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .inspect-act-btn {
+      cursor: pointer;
+      border: 1.5px solid #f0cfa9;
+      background: #fff8ee;
+      color: #6d3a24;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 999px;
+      transition: all 0.15s ease;
+    }
+    .inspect-act-btn:hover { background: #ffebd0; transform: translateY(-1px); }
+    .inspect-act-btn.primary {
+      background: linear-gradient(135deg, #f28482, #f5a36c);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    /* Slide-In Discovery Checklist Drawer */
+    #checklist-drawer {
+      position: fixed;
+      top: 72px;
+      left: 16px;
+      bottom: 84px;
+      width: 332px;
+      max-width: calc(100vw - 32px);
+      border-radius: 24px;
+      padding: 18px;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(-115%);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: auto;
+    }
+    #checklist-drawer.open { transform: translateX(0); }
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .drawer-head h3 { font-size: 17px; font-weight: 800; color: #613420; }
+    .drawer-sub { font-size: 12.5px; color: #8c6048; margin-bottom: 12px; }
+    .checklist-scroll {
+      overflow-y: auto;
+      flex: 1;
+      padding-right: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.65);
+      border: 1.5px solid rgba(235, 206, 175, 0.65);
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .check-item:hover { background: rgba(255, 246, 230, 0.98); }
+    .check-item.done {
+      background: linear-gradient(135deg, rgba(232, 250, 236, 0.9), rgba(255, 251, 230, 0.9));
+      border-color: #9ed8a8;
+    }
+    .check-ico { font-size: 20px; width: 26px; text-align: center; }
+    .check-info { flex: 1; min-width: 0; }
+    .check-name { font-size: 13.5px; font-weight: 800; color: #5c3320; }
+    .check-hint { font-size: 11.5px; color: #8c6550; }
+    .check-mark { font-size: 16px; }
+
+    /* Illustrated Postcard Modal (from Red Mailbox) */
+    #postcard-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(42, 26, 20, 0.45);
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.28s ease;
+    }
+    #postcard-modal.show { opacity: 1; visibility: visible; }
+    .postcard {
+      width: 440px;
+      max-width: 90vw;
+      background: #fffaf0;
+      border: 6px solid #f7d6bc;
+      border-radius: 24px;
+      padding: 28px 30px;
+      box-shadow: 0 24px 56px rgba(48, 25, 16, 0.35);
+      position: relative;
+      text-align: left;
+    }
+    .postcard-stamp {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      width: 56px;
+      height: 64px;
+      border: 3px dashed #f09595;
+      border-radius: 10px;
+      background: #fff0f2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+    .postcard-stamp small { font-size: 9px; font-weight: 800; color: #d66572; }
+    .postcard h2 { font-size: 22px; color: #753c25; margin-bottom: 12px; }
+    .postcard p { font-size: 14.5px; line-height: 1.8; color: #6e4835; margin-bottom: 12px; }
+    .postcard-sign { text-align: right; font-weight: 800; color: #c45d52; margin-top: 8px; }
+    .postcard-btn {
+      margin-top: 16px;
+      width: 100%;
+      cursor: pointer;
+      border: none;
+      background: linear-gradient(135deg, #f28482, #f5a36c);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      padding: 11px;
+      border-radius: 999px;
+    }
+
+    @media (max-width: 720px) {
+      .controls-hint { display: none; }
+      .room-dock { max-width: 96vw; overflow-x: auto; }
+      .brand-pill span { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- Welcome Cover -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-badge">✨ 3D 迷你童话互动世界 ✨</div>
+      <h1>棠棠的娃娃屋</h1>
+      <p class="title-sub">
+        一栋可以 360° 自由观赏的梦幻双层小木屋！<br />
+        点点电视、冰箱、水龙头、微波炉、花园秋千与《小螺号》儿歌点唱机，小棠棠会陪你一起玩哦～
+      </p>
+      <div class="feature-pills">
+        <span>🛋️ 阳光客厅</span>
+        <span>🍽️ 餐厅厨房</span>
+        <span>🐚 儿歌《小螺号》</span>
+        <span>🛏️ 梦幻卧室</span>
+        <span>🌸 荡秋千与浇花</span>
+        <span>☀️ 白天 / 🌙 夜晚灯光</span>
+      </div>
+      <button id="btn-enter">🏠 进入娃娃屋</button>
+      <div class="title-tip">左键拖动旋转 · 右键平移 · 滚轮缩放 · 点击互动 · 按键盘「左 Ctrl」开启声控指令🎤</div>
+      <div class="title-tip" style="margin-top:8px;">
+        <a href="./index.html" style="color:#c85a4a;font-weight:800;text-decoration:none;">🏡 返回主页</a> ·
+        <a href="./house2.html" style="color:#367bc2;font-weight:800;text-decoration:none;">🏰 去玩全新 2号三层海滨洋房 &amp; 游乐场 →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud">
+    <div class="top-bar">
+      <div class="top-left">
+        <a href="./index.html" class="portal-link" title="返回主页切换 1号 / 2号娃娃屋">🏰 换2号屋</a>
+        <div class="glass brand-pill">🏠 <span>棠棠的娃娃屋 · 1代</span></div>
+        <button id="btn-checklist" class="glass">
+          ⭐ 图鉴 <span class="progress-badge" id="progress-text">0 / 20</span>
+        </button>
+      </div>
+
+      <div class="top-right">
+        <button id="btn-voice" class="glass tool-btn" title="按键盘左 Ctrl 键快速开启声控指令">🎤 声控 (左Ctrl)</button>
+        <button id="btn-jukebox" class="glass tool-btn">🐚 儿歌点唱机</button>
+        <div class="glass time-group">
+          <button class="time-btn active" data-time="day">☀️ 白天</button>
+          <button class="time-btn" data-time="sunset">🌇 黄昏</button>
+          <button class="time-btn" data-time="night">🌙 夜晚</button>
+        </div>
+        <button id="btn-roof" class="glass tool-btn">🏠 掀屋顶</button>
+        <button id="btn-lights" class="glass tool-btn">💡 开灯</button>
+        <button id="btn-mute" class="glass tool-btn">🔊 音效</button>
+        <button id="btn-photo" class="glass tool-btn">📸 拍照</button>
+      </div>
+    </div>
+
+    <!-- Kids Song Jukebox Panel (《小螺号》 etc.) -->
+    <div id="jukebox-panel" class="glass interactive-ui">
+      <div class="jb-head">
+        <div class="jb-title">🐚 棠棠的儿歌点唱机</div>
+        <button class="close-x" id="btn-close-jukebox" title="收起">×</button>
+      </div>
+      <div class="jb-lyric" id="jb-lyric">🐚 点击播放《小螺号》一起唱吧～</div>
+      <div class="jb-songs" id="jb-songs"></div>
+      <div class="jb-controls">
+        <button class="jb-ctrl-btn" id="btn-jb-play">▶️ 播放《小螺号》</button>
+        <button class="jb-ctrl-btn secondary" id="btn-jb-next">⏭️ 下一首</button>
+      </div>
+    </div>
+
+    <div id="doll-speech" class="glass"></div>
+    <div id="discovery-toast"></div>
+
+    <!-- Inspect Item Floating Card -->
+    <div id="inspect-card" class="glass interactive-ui">
+      <div class="inspect-head">
+        <div class="inspect-title-wrap">
+          <div class="inspect-icon" id="inspect-icon">📺</div>
+          <div>
+            <div class="inspect-name" id="inspect-name">复古小电视</div>
+            <div class="inspect-status" id="inspect-status">状态</div>
+          </div>
+        </div>
+        <button class="close-x" id="btn-close-inspect" title="关闭">×</button>
+      </div>
+      <div class="inspect-desc" id="inspect-desc"></div>
+      <div class="inspect-actions" id="inspect-actions"></div>
+    </div>
+
+    <!-- Floating Voice Command Bar (Left Ctrl) -->
+    <div id="voice-overlay" class="glass interactive-ui">
+      <div class="voice-head">
+        <button id="voice-mic-btn" type="button" title="点击开始/停止语音识别">🎤</button>
+        <div class="voice-head-info">
+          <div id="voice-status" class="voice-status">🎤 按一下键盘「左 Ctrl」即可说指令</div>
+          <div id="voice-transcript" class="voice-transcript muted">支持模糊关键词：如“打开冰箱”“微波炉做饭”“放小螺号”“睡觉”“换衣服”</div>
+        </div>
+        <button class="close-x" id="voice-close-btn" type="button" title="关闭 (Esc)">×</button>
+      </div>
+      <div class="voice-input-row">
+        <input id="voice-input" type="text" placeholder="或直接输入 / 按 Win+H 语音输入指令，回车执行…" autocomplete="off" />
+        <button id="voice-send-btn" type="button">执行</button>
+      </div>
+      <div class="voice-chips" id="voice-chips"></div>
+      <div class="voice-foot">
+        <span id="voice-env-hint"></span>
+        <label class="voice-autorun-lbl" title="用 Win+H 语音输入到输入框后，停顿约 1 秒自动执行">
+          <input type="checkbox" id="voice-autorun" /> 说完自动执行
+        </label>
+      </div>
+    </div>
+
+    <!-- Bottom Room Camera Dock -->
+    <div class="glass room-dock interactive-ui" id="room-dock">
+      <button class="room-btn active" data-room="overview">🏡 全景</button>
+      <button class="room-btn" data-room="living">🛋️ 客厅</button>
+      <button class="room-btn" data-room="dining">🍽️ 餐厅</button>
+      <button class="room-btn" data-room="lounge">🎵 起居室</button>
+      <button class="room-btn" data-room="bedroom">🛏️ 卧室</button>
+      <button class="room-btn" data-room="garden">🌸 花园</button>
+    </div>
+
+    <div class="glass controls-hint">🖱️ 拖动旋转 · 滚轮缩放 · 按「左Ctrl」声控指令🎤</div>
+  </div>
+
+  <!-- Slide-in Discovery Checklist Drawer -->
+  <div id="checklist-drawer" class="glass">
+    <div class="drawer-head">
+      <h3>⭐ 棠棠的小小探索图鉴</h3>
+      <button class="close-x" id="btn-close-drawer">×</button>
+    </div>
+    <div class="drawer-sub">点一点每个房间里的神奇物品，集齐全部 20 个惊喜就能放花园星星烟花哦！</div>
+    <div class="checklist-scroll" id="checklist-list"></div>
+  </div>
+
+  <!-- Hover Tooltip -->
+  <div id="hover-tooltip"></div>
+
+  <!-- Postcard Modal -->
+  <div id="postcard-modal">
+    <div class="postcard">
+      <div class="postcard-stamp">🌸<small>棠棠邮票</small></div>
+      <h2>亲爱的棠棠：</h2>
+      <p>欢迎住进这座只属于你的 3D 童话娃娃屋！✨</p>
+      <p>
+        一楼客厅有会放兔兔动画片的小电视和暖洋洋的壁炉，餐厅冰箱里藏着草莓蛋糕与三支冰淇淋，拧开水龙头能听见哗啦啦的水声，微波炉叮叮一下就能烤出香喷喷的迷你披萨！
+      </p>
+      <p>
+        二楼起居室有会唱你最爱的《小螺号》的贝壳儿歌点唱机和会绕圈跑的小火车，卧室里的小兔抱枕陪你甜甜入梦；别忘了去花园拎起小水壶给郁金香浇水、坐上樱花大树下的木秋千荡高高，晚上还有满院萤火虫亮起来哦！
+      </p>
+      <div class="postcard-sign">—— 永远爱你、祝你天天开心的小屋精灵 💌</div>
+      <button class="postcard-btn" id="btn-close-postcard">收好明信片，继续玩！</button>
+    </div>
+  </div>
+
+  <!--__APP_SCRIPT__-->
+</body>
+</html>

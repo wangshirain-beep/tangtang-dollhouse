@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>棠棠的娃娃屋世界 · 1号田园木屋 & 2号三层海滨洋房</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+      background: linear-gradient(155deg, #bfe8ff 0%, #fff2dc 52%, #ffdbe7 100%);
+      color: #4a2e20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 18px 40px;
+      overflow-x: hidden;
+    }
+    .clouds {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(circle at 14% 16%, rgba(255,255,255,0.75) 0 70px, transparent 71px),
+        radial-gradient(circle at 86% 18%, rgba(255,255,255,0.68) 0 85px, transparent 86px),
+        radial-gradient(circle at 80% 82%, rgba(255,255,255,0.5) 0 90px, transparent 91px);
+      z-index: 0;
+    }
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1040px;
+      width: 100%;
+      text-align: center;
+    }
+    .pill-top {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.85);
+      border: 2px solid #fff;
+      color: #7a452b;
+      font-size: 13.5px;
+      font-weight: 800;
+      padding: 6px 18px;
+      border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(105, 62, 40, 0.12);
+      margin-bottom: 14px;
+      letter-spacing: 1px;
+    }
+    h1 {
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 900;
+      color: #633420;
+      letter-spacing: 2px;
+      text-shadow: 0 3px 0 rgba(255, 255, 255, 0.9);
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      font-size: 15.5px;
+      color: #7c5440;
+      margin-bottom: 30px;
+      line-height: 1.65;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 26px;
+      align-items: stretch;
+    }
+    .house-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      text-decoration: none;
+      color: inherit;
+      background: rgba(255, 252, 247, 0.92);
+      border: 3px solid #ffffff;
+      border-radius: 30px;
+      padding: 26px 26px 24px;
+      box-shadow: 0 20px 48px rgba(82, 48, 32, 0.16);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+    }
+    .house-card:hover {
+      transform: translateY(-7px);
+      box-shadow: 0 28px 60px rgba(82, 48, 32, 0.24);
+    }
+    .house-card.v2 {
+      background: linear-gradient(180deg, rgba(247, 252, 255, 0.96), rgba(255, 246, 251, 0.95));
+      border-color: #ffffff;
+    }
+    .ribbon {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      z-index: 6;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(135deg, #f28482, #f5a66b);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+    }
+    .house-card.v2 .ribbon {
+      background: linear-gradient(135deg, #4fa4e8, #f27aa2);
+    }
+    .hero-art {
+      height: 158px;
+      border-radius: 22px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .v1 .hero-art {
+      background: linear-gradient(180deg, #98d8fa 0%, #ffeec8 64%, #7ec46b 64%, #6ab35a 100%);
+    }
+    .v2 .hero-art {
+      background: linear-gradient(180deg, #6cc4f5 0%, #e4f7ff 58%, #77c66d 58%, #5ca858 100%);
+    }
+    .hero-emoji {
+      font-size: 62px;
+      line-height: 1;
+      filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.16));
+      margin-bottom: 6px;
+    }
+    .hero-caption {
+      background: rgba(255, 255, 255, 0.88);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #5c3a28;
+    }
+    .v2 .hero-caption { color: #2b598a; }
+    .card-title {
+      font-size: 23px;
+      font-weight: 900;
+      color: #633420;
+      margin-bottom: 6px;
+    }
+    .v2 .card-title { color: #265485; }
+    .card-desc {
+      font-size: 14px;
+      line-height: 1.65;
+      color: #74503c;
+      margin-bottom: 14px;
+    }
+    .v2 .card-desc { color: #476686; }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 20px;
+      flex: 1;
+      align-content: flex-start;
+    }
+    .tags span {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #fff3e2;
+      color: #7c4a2e;
+      border: 1.5px solid #f2d5b2;
+    }
+    .v2 .tags span {
+      background: #edf7ff;
+      color: #2b5d8f;
+      border-color: #c2e2f8;
+    }
+    .cta {
+      width: 100%;
+      text-align: center;
+      padding: 13px 18px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(135deg, #f27c85, #f59f68);
+      box-shadow: 0 10px 22px rgba(242, 124, 133, 0.36);
+    }
+    .v2 .cta {
+      background: linear-gradient(135deg, #4fa4e8, #f27aa2);
+      box-shadow: 0 10px 22px rgba(79, 164, 232, 0.36);
+    }
+    footer {
+      margin-top: 26px;
+      font-size: 13px;
+      color: #825e4a;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="clouds"></div>
+  <div class="wrap">
+    <div class="pill-top">✨ 3D 奇趣互动童话世界 · 电脑 / iPad / 手机均可畅玩 ✨</div>
+    <h1>棠棠的娃娃屋世界</h1>
+    <p class="subtitle">两座风格完全不同的 3D 互动娃娃屋，支持 360° 自由旋转、<strong>按键盘「左 Ctrl」声控分级指令</strong>、白天黄昏夜晚灯光、原版《小螺号》儿歌点唱机与小棠棠亲自玩耍！</p>
+
+    <div class="cards">
+      <!-- House 1 -->
+      <a class="house-card v1" href="./house1.html">
+        <span class="ribbon">经典一号</span>
+        <div class="hero-art">
+          <div class="hero-emoji">🏡</div>
+          <div class="hero-caption">暖木红瓦田园双层木屋</div>
+        </div>
+        <div class="card-title">娃娃屋一号 · 田园木屋</div>
+        <p class="card-desc">
+          温馨治愈的红瓦木屋！客厅、餐厅小厨房、起居室、卧室与樱花前花园一应俱全，打开冰箱、拧开水龙头、用微波炉叮美食、坐樱花秋千！
+        </p>
+        <div class="tags">
+          <span>🎤 按左Ctrl声控</span>
+          <span>📺 3频道动画电视</span>
+          <span>🧊 双门美食冰箱</span>
+          <span>🚰 拧开流水龙头</span>
+          <span>♨️ 倒计时微波炉</span>
+          <span>🐚 《小螺号》唱片机</span>
+          <span>🚂 轨道小火车</span>
+          <span>🌳 坐秋千 &amp; 浇花</span>
+          <span>💌 红色信箱明信片</span>
+        </div>
+        <div class="cta">🏡 进入娃娃屋一号</div>
+      </a>
+
+      <!-- House 2 -->
+      <a class="house-card v2" href="./house2.html">
+        <span class="ribbon">全新二代 NEW!</span>
+        <div class="hero-art">
+          <div class="hero-emoji">🏰🎡</div>
+          <div class="hero-caption">三层海滨马卡龙洋房 ＋ 后院8大游乐场</div>
+        </div>
+        <div class="card-title">娃娃屋二号 · 海滨洋房与游乐场</div>
+        <p class="card-desc">
+          全新三层六大主题房间，零重叠设计！新增可用冲水马桶与玻璃花洒淋浴浴室、6 扇可推开观景窗、前/后/左/右四座可登临阳台、玫瑰喷泉前花园与后院 8 大游乐设施！
+        </p>
+        <div class="tags">
+          <span>🎤 按左Ctrl声控</span>
+          <span>🛗 三层透明电梯</span>
+          <span>🚽 可冲水马桶</span>
+          <span>🚿 玻璃花洒淋浴</span>
+          <span>🛁 小黄鸭泡泡浴</span>
+          <span>🐠 钢琴水族厅</span>
+          <span>🍨 冰淇淋甜品坊</span>
+          <span>🎨 画架 &amp; 6套换装</span>
+          <span>🚀 星空与滑梯床</span>
+          <span>🪟 6扇推窗 + 4阳台</span>
+          <span>🎡 后院8大游乐设施</span>
+        </div>
+        <div class="cta">🏰 进入娃娃屋二号</div>
+      </a>
+    </div>
+
+    <footer>💖 献给最可爱的棠棠 · 点击任意一座娃娃屋立即开始 3D 奇趣探索 💖</footer>
+  </div>
+</body>
+</html>
